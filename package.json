@@ -1,0 +1,11 @@
+{
+  "name": "ai-video-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn a script and a voiceover into an animated video with code.",
+  "dependencies": {
+    "@fontsource/inter-tight": "^5.0.0",
+    "playwright": "^1.63.0",
+    "three": "0.170.0"
+  }
+}

@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Inter Tight";font-weight:900;src:url(node_modules/@fontsource/inter-tight/files/inter-tight-latin-900-normal.woff2)}
+@font-face{font-family:"Inter Tight";font-weight:800;src:url(node_modules/@fontsource/inter-tight/files/inter-tight-latin-800-normal.woff2)}
+@font-face{font-family:"Inter Tight";font-weight:700;src:url(node_modules/@fontsource/inter-tight/files/inter-tight-latin-700-normal.woff2)}
+body{margin:0;background:#000}</style></head><body>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as K from './engine/kit.js';
+import { postRender } from './engine/post.js';
+const THREE = K.THREE;
+const q = new URLSearchParams(location.search);
+const mods = (q.get('mods') || 'example/scenes').split(',');
+let SHOTS = [];
+for (const m of mods) { try { const M = await import('./' + m + '.js'); SHOTS.push(...M.shots); } catch (e) { console.error('load ' + m, e); } }
+SHOTS.sort((a, b) => a.t0 - b.t0);
+await document.fonts.load('900 80px "Inter Tight"'); await document.fonts.load('700 36px "Inter Tight"');
+let cur = null, curShot = null;
+function get(shot) {
+  if (curShot === shot) return cur;
+  if (cur && cur.dispose) cur.dispose();
+  if (cur) cur.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  curShot = shot; cur = shot.build(); return cur;
+}
+window.renderFrame = (t) => {
+  const shot = SHOTS.find(s => t >= s.t0 && t < s.t1) || SHOTS[SHOTS.length - 1];
+  const S = get(shot); const lt = t - shot.t0; const TW = 0.2;
+  const whip = q => {
+    const a = q - shot.t0, b = shot.t1 - q, c = S.cam, T = .34, f0 = c.fov; let y = 0, f = 1;
+    if (shot.tin === 'whip' && a < TW) y -= Math.pow(1 - a / TW, 2) * 1.0; if (shot.tout === 'whip' && b < TW) y += Math.pow(1 - b / TW, 2) * 1.0;
+    if (shot.tin === 'dive' && a < T) f *= 1 + .75 * Math.pow(1 - a / T, 2); if (shot.tout === 'dive' && b < T) f *= 1 - .86 * Math.pow(1 - b / T, 2.4);   // punch in
+    if (shot.tin === 'lift' && a < T) f *= 1 - .8 * Math.pow(1 - a / T, 2.2); if (shot.tout === 'lift' && b < T) f *= 1 + .7 * Math.pow(1 - b / T, 2);      // pull out
+    if (y) c.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -y); c.fov = Math.min(120, f0 * f); c.updateMatrixWorld(); c.updateProjectionMatrix(); c.fov = f0; };
+  const pt = Math.max(shot.t0, t - 1 / 60); S.update(pt - shot.t0, pt); whip(pt); const op0 = S.obj ? S.obj.getWorldPosition(new THREE.Vector3()) : null;
+  const prevVP = new THREE.Matrix4().multiplyMatrices(S.cam.projectionMatrix, S.cam.matrixWorldInverse);
+  S.update(lt, t); whip(t); if (S.scene.userData.dome) S.scene.userData.dome.position.copy(S.cam.position);
+  if (S.sunFollow) S.sunFollow(S);
+  const d = typeof S.dof === 'function' ? S.dof(lt, t) : (S.dof || {});
+  postRender(K.renderer, S.scene, S.cam, { focus: d.f ? (d.f.isVector3 ? S.cam.position.distanceTo(d.f) : d.f) : 0, aperture: d.a ?? 9, mb: d.mb ?? 1, obj: op0 ? (() => { const p = S.obj.getWorldPosition(new THREE.Vector3()); return { p, v: p.clone().sub(op0), r: S.objR ?? 4.2 }; })() : null, maxBlur: d.m ?? 13, prevVP, ao: d.ao ?? .55 });
+  const c = K.ctx; c.drawImage(K.renderer.domElement, 0, 0); const edgeIn = lt, edgeOut = shot.t1 - t;
+  if (S.overlay) S.overlay(lt, t);
+  if (shot.tin === 'flash' && edgeIn < 0.18) K.flash(1 - edgeIn / 0.18);
+  if (shot.tout === 'flash' && edgeOut < 0.1) K.flash(1 - edgeOut / 0.1);
+  return K.out.toDataURL('image/jpeg', 0.92);
+};
+window.SHOTS_INFO = SHOTS.map(s => [s.name, s.t0, s.t1]);
+window.ready = true;
+</script></body></html>
