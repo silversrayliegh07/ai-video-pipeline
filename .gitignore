@@ -1,0 +1,46 @@
+# Packages
+node_modules/
+__pycache__/
+.venv/
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+credentials*.json
+token*.json
+.claude/
+
+# Made by the pipeline
+frames/
+stills/
+words.json
+m.raw
+
+# Media: never upload footage, music, voice or finished videos
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.gif
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.psd
+*.prproj
+*.blend
+*.zip
+
+# Computer files
+.DS_Store
+Thumbs.db
+desktop.ini
